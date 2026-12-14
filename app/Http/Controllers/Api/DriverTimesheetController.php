@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\DriverTimesheetResource;
+use App\Models\DriverTimesheet;
+use App\Models\OptimalPath;
+use App\Models\PartnerRateCard;
+use App\Services\Timesheets\TimesheetAllocator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Driver-app timesheet endpoints. A driver only ever sees and changes their
+ * own timesheets; rate/cost fields are hidden (see DriverTimesheetResource).
+ */
+class DriverTimesheetController extends Controller
+{
+    public function __construct(private TimesheetAllocator $allocator)
+    {
+    }
+
+    public function index(Request $request)
+    {
+        $data = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+
+        $timesheets = DriverTimesheet::query()
+            ->where('driver_id', $request->user()->id)
+            ->when($data['from'] ?? null, fn ($q, $from) => $q->where('work_date', '>=', $from))
+            ->when($data['to'] ?? null, fn ($q, $to) => $q->where('work_date', '<=', $to))
+            ->with(['allocations.allocatable', 'rateCard'])
+            ->orderByDesc('work_date')
+            ->orderByDesc('id')
+            ->get();
+
+        return DriverTimesheetResource::collection($timesheets);
+    }
+
+    /** The authenticated driver's profile for the app (no partner details). */
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+            'is_contractor' => $user->isContractor(),
+        ]);
+    }
+
+    public function clockOn(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $user->isContractor()) {
+            return response()->json(['message' => 'Clock-on is for contractor drivers only'], 403);
+        }
+
+        $data = $request->validate([
+            'run_ids' => ['nullable', 'array'],
+            'run_ids.*' => ['integer', 'distinct', Rule::exists('optimal_paths', 'id')->where('employee_id', $user->id)],
+        ]);
+
+        $open = DriverTimesheet::openFor($user->id)->with(['allocations.allocatable', 'rateCard'])->first();
+        if ($open) {
+            return (new DriverTimesheetResource($open))
+                ->additional(['message' => 'Already clocked on.'])
+                ->response()
+                ->setStatusCode(409);
+        }
+
+        $workDate = now(config('timesheets.timezone'))->toDateString();
+        $card = PartnerRateCard::activeFor((int) $user->delivery_partner_id, $workDate);
+
+        if (! $card) {
+            return response()->json(['message' => 'Your delivery partner has no active rate card. Contact the office.'], 422);
+        }
+
+        $runIds = $data['run_ids'] ?? [];
+        if ($card->billing_basis !== 'day' && count($runIds) > 1) {
+            throw ValidationException::withMessages([
+                'run_ids' => "Only one run can be booked per timesheet ({$card->billing_basis} billing).",
+            ]);
+        }
+
+        $timesheet = DB::transaction(function () use ($user, $card, $workDate, $runIds) {
+            $timesheet = DriverTimesheet::create([
+                'delivery_partner_id' => $user->delivery_partner_id,
+                'partner_rate_card_id' => $card->id,
+                'driver_id' => $user->id,
+                'work_date' => $workDate,
+                'started_at' => now(),
+                'source' => 'driver_app',
+                'status' => 'draft',
+            ]);
+
+            foreach (OptimalPath::whereIn('id', $runIds)->get() as $run) {
+                $timesheet->attachRun($run);
+            }
+            $this->allocator->apply($timesheet);
+
+            return $timesheet;
+        });
+
+        $timesheet->load(['allocations.allocatable', 'rateCard']);
+
+        return (new DriverTimesheetResource($timesheet))
+            ->additional(['message' => 'Clocked on.'])
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    public function clockOff(Request $request, DriverTimesheet $timesheet): JsonResponse
+    {
+        $this->authorize('view', $timesheet);
+
+        $data = $request->validate([
+            'break_minutes' => ['nullable', 'integer', 'min:0', 'max:1440'],
+        ]);
+
+        if (! $timesheet->isOpen()) {
+            return response()->json(['message' => 'This timesheet is not clocked on.'], 409);
+        }
+        $this->authorize('clockOff', $timesheet);
+
+        $timesheet->finished_at = now();
+        if (array_key_exists('break_minutes', $data) && $data['break_minutes'] !== null) {
+            $timesheet->break_minutes = $data['break_minutes'];
+        }
+        $timesheet->save();
+
+        $timesheet->load(['allocations.allocatable', 'rateCard']);
+
+        return (new DriverTimesheetResource($timesheet))
+            ->additional(['message' => 'Clocked off.'])
+            ->response();
+    }
+
+    public function submit(Request $request, DriverTimesheet $timesheet): JsonResponse
+    {
+        $this->authorize('view', $timesheet);
+
+        if ($request->user()->cannot('submit', $timesheet)) {
+            return response()->json(['message' => 'Only a clocked-off draft timesheet can be submitted.'], 409);
+        }
+
+        $timesheet->update(['status' => 'submitted']);
+        $timesheet->load(['allocations.allocatable', 'rateCard']);
+
+        return (new DriverTimesheetResource($timesheet))
+            ->additional(['message' => 'Submitted.'])
+            ->response();
+    }
+}

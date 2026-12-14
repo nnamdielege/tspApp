@@ -32,6 +32,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'delivery_partner_id', // driver app gets is_contractor only, never partner details
     ];
 
     /**
@@ -72,6 +73,22 @@ class User extends Authenticatable
     public function settings()
     {
         return $this->hasOne(UserSetting::class);
+    }
+
+    public function deliveryPartner()
+    {
+        return $this->belongsTo(DeliveryPartner::class);
+    }
+
+    /** Contractor drivers belong to a delivery partner and may clock on. */
+    public function isContractor(): bool
+    {
+        return $this->delivery_partner_id !== null;
+    }
+
+    public function getIsContractorAttribute(): bool
+    {
+        return $this->isContractor();
     }
 
     public function getOrCreateSettings()

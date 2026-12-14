@@ -10,6 +10,9 @@ use App\Http\Controllers\DriverReminderController;
 use App\Http\Controllers\OptimalPathController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ShortestPathController;
+use App\Http\Controllers\Timesheets\RateCardController;
+use App\Http\Controllers\Timesheets\TimesheetController;
+use App\Http\Controllers\Timesheets\TimesheetReportController;
 use App\Http\Controllers\UserSettingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -138,5 +141,38 @@ Route::middleware(['auth', 'verified', 'check.suspension', 'admin'])->group(func
     Route::post('/admin/assign-saved-route/{route}', [AdminRouteAssignmentController::class, 'assign'])
         ->name('admin.assign-saved-route.assign');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Contractor driver timesheets (admin). Access is the single
+| 'manageTimesheets' gate (DriverTimesheetPolicy::MANAGER_ROLES).
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'verified', 'check.suspension', 'can:manageTimesheets'])
+    ->prefix('timesheets')->name('timesheets.')->group(function () {
+        Route::get('/', [TimesheetController::class, 'index'])->name('index');
+        Route::get('/create', [TimesheetController::class, 'create'])->name('create');
+        Route::post('/', [TimesheetController::class, 'store'])->name('store');
+        Route::post('/preview', [TimesheetController::class, 'preview'])->name('preview');
+        Route::get('/runs', [TimesheetController::class, 'runs'])->name('runs');
+        Route::get('/export', [TimesheetController::class, 'export'])->name('export');
+        Route::get('/calculator', [TimesheetReportController::class, 'calculator'])->name('calculator');
+        Route::get('/reports', [TimesheetReportController::class, 'index'])->name('reports');
+
+        Route::get('/rate-cards', [RateCardController::class, 'index'])->name('rate-cards.index');
+        Route::post('/partners', [RateCardController::class, 'storePartner'])->name('partners.store');
+        Route::put('/partners/{partner}', [RateCardController::class, 'updatePartner'])->name('partners.update');
+        Route::post('/partners/{partner}/rate-cards', [RateCardController::class, 'store'])->name('rate-cards.store');
+        Route::put('/rate-cards/{rateCard}', [RateCardController::class, 'update'])->name('rate-cards.update');
+        Route::put('/contractors/{user}', [RateCardController::class, 'assignContractor'])->name('contractors.update');
+
+        Route::get('/{timesheet}/edit', [TimesheetController::class, 'edit'])->name('edit');
+        Route::put('/{timesheet}', [TimesheetController::class, 'update'])->name('update');
+        Route::delete('/{timesheet}', [TimesheetController::class, 'destroy'])->name('destroy');
+        Route::post('/{timesheet}/submit', [TimesheetController::class, 'submit'])->name('submit');
+        Route::post('/{timesheet}/approve', [TimesheetController::class, 'approve'])->name('approve');
+        Route::post('/{timesheet}/invoiced', [TimesheetController::class, 'markInvoiced'])->name('invoiced');
+        Route::post('/{timesheet}/revert', [TimesheetController::class, 'revert'])->name('revert');
+    });
 
 require __DIR__ . '/auth.php';

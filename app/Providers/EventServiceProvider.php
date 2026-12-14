@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Events\RouteOptimized;
+use App\Events\RunStarted;
+use App\Listeners\AttachStartedRunToOpenTimesheet;
 use App\Listeners\CreateOdometerReminders;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
@@ -21,6 +23,9 @@ class EventServiceProvider extends ServiceProvider
         ],
         RouteOptimized::class => [
             CreateOdometerReminders::class,
+        ],
+        RunStarted::class => [
+            AttachStartedRunToOpenTimesheet::class,
         ],
     ];
 

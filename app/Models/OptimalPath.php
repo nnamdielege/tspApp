@@ -2,8 +2,12 @@
 
 namespace App\Models;
 
+use App\Events\RunStarted;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Carbon;
 
 class OptimalPath extends Model
 {
@@ -41,6 +45,8 @@ class OptimalPath extends Model
             'status' => 'in_progress',
             'started_at' => now(),
         ]);
+
+        RunStarted::dispatch($this);
     }
 
     public function markAsCompleted()
@@ -65,5 +71,42 @@ class OptimalPath extends Model
     public function resolvedStops(): array
     {
         return !empty($this->ordered_stops) ? $this->ordered_stops : ($this->locations ?? []);
+    }
+
+    public function stopCount(): int
+    {
+        return count($this->resolvedStops());
+    }
+
+    public function timesheetAllocations(): MorphMany
+    {
+        return $this->morphMany(DriverTimesheetAllocation::class, 'allocatable');
+    }
+
+    /**
+     * The run's work date: started_at, or created_at if not started, as a
+     * Y-m-d date in the timesheets timezone (never the raw UTC date).
+     */
+    public function workDate(): string
+    {
+        $at = $this->started_at ?? $this->created_at;
+
+        return $at ? $at->copy()->setTimezone(config('timesheets.timezone'))->toDateString() : '';
+    }
+
+    /**
+     * Runs whose work date (see workDate()) falls within [$from, $to],
+     * both Y-m-d dates in the timesheets timezone.
+     */
+    public function scopeWithWorkDateBetween(Builder $query, string $from, string $to): Builder
+    {
+        $tz = config('timesheets.timezone');
+        $start = Carbon::parse($from, $tz)->startOfDay()->setTimezone(config('app.timezone'));
+        $end = Carbon::parse($to, $tz)->endOfDay()->setTimezone(config('app.timezone'));
+
+        return $query->whereRaw('COALESCE(started_at, created_at) BETWEEN ? AND ?', [
+            $start->toDateTimeString(),
+            $end->toDateTimeString(),
+        ]);
     }
 }

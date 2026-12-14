@@ -89,6 +89,12 @@
                                     👨‍💼 Admin Dashboard
                                 </a>
                             @endif
+                            @can('manageTimesheets')
+                                <a href="{{ route('timesheets.index') }}"
+                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
+                                    Timesheets
+                                </a>
+                            @endcan
                             <a href="{{ route('dashboard') }}"
                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
                                 Dashboard
@@ -145,6 +151,11 @@
                     <a href="{{ route('driver-logbook') }}" class="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
                         Driver Logbook
                     </a>
+                    @can('manageTimesheets')
+                        <a href="{{ route('timesheets.index') }}" class="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
+                            Timesheets
+                        </a>
+                    @endcan
                     <a href="{{ route('settings.index') }}" class="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
                         User Settings
                     </a>

@@ -3,6 +3,7 @@
 use App\Http\Controllers\ShortestPathController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DriverRouteController;
+use App\Http\Controllers\Api\DriverTimesheetController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -34,4 +35,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/driver/route/{route}/complete', [DriverRouteController::class, 'completeRoute']);
 
     Route::post('/driver/route/{route}/stop/{index}/status', [DriverRouteController::class, 'updateStopStatus']);
+
+    Route::get('/driver/me', [DriverTimesheetController::class, 'me']);
+    Route::get('/driver/timesheets', [DriverTimesheetController::class, 'index']);
+    Route::post('/driver/timesheets/clock-on', [DriverTimesheetController::class, 'clockOn']);
+    Route::post('/driver/timesheets/{timesheet}/clock-off', [DriverTimesheetController::class, 'clockOff']);
+    Route::post('/driver/timesheets/{timesheet}/submit', [DriverTimesheetController::class, 'submit']);
 });
