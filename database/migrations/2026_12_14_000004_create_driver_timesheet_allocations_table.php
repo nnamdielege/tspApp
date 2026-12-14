@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('driver_timesheet_id')->constrained()->cascadeOnDelete();
             // Morph alias 'run' => App\Models\OptimalPath (see AppServiceProvider).
-            $table->morphs('allocatable');
+            $table->morphs('allocatable', 'dta_allocatable_index');
             $table->unsignedInteger('allocated_minutes')->nullable();
             $table->unsignedInteger('allocated_cost_ex_gst_cents')->default(0);
             $table->timestamps();
