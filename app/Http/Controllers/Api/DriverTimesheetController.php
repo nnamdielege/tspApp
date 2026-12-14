@@ -7,6 +7,8 @@ use App\Http\Resources\DriverTimesheetResource;
 use App\Models\DriverTimesheet;
 use App\Models\OptimalPath;
 use App\Models\PartnerRateCard;
+use App\Services\Timesheets\DeviceTime;
+use App\Services\Timesheets\OverlapDetector;
 use App\Services\Timesheets\TimesheetAllocator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -65,11 +67,14 @@ class DriverTimesheetController extends Controller
             return response()->json(['message' => 'Clock-on is for contractor drivers only'], 403);
         }
 
+        $received = now();
         $data = $request->validate([
             'run_ids' => ['nullable', 'array'],
             'run_ids.*' => ['integer', 'distinct', Rule::exists('optimal_paths', 'id')->where('employee_id', $user->id)],
-        ]);
+            'started_at' => ['nullable', 'string', 'regex:'.DeviceTime::PATTERN],
+        ], ['started_at.regex' => DeviceTime::FORMAT_MESSAGE]);
 
+        // The driver app relies on this 409 body to recover the open timesheet.
         $open = DriverTimesheet::openFor($user->id)->with(['allocations.allocatable', 'rateCard'])->first();
         if ($open) {
             return (new DriverTimesheetResource($open))
@@ -78,7 +83,18 @@ class DriverTimesheetController extends Controller
                 ->setStatusCode(409);
         }
 
-        $workDate = now(config('timesheets.timezone'))->toDateString();
+        // Device time (offline clock-on) or now; it drives work_date, the rate card and costs.
+        $startedAt = DeviceTime::resolve($data['started_at'] ?? null, $received, 'started_at');
+        $workDate = $startedAt->copy()->setTimezone(config('timesheets.timezone'))->toDateString();
+
+        $overlaps = app(OverlapDetector::class)->find($user->id, null, $workDate, $startedAt, null);
+        if ($overlaps->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'started_at' => 'This clock-on time overlaps a timesheet you already have: '
+                    .implode(' ', OverlapDetector::messages($overlaps)),
+            ]);
+        }
+
         $card = PartnerRateCard::activeFor((int) $user->delivery_partner_id, $workDate);
 
         if (! $card) {
@@ -92,16 +108,18 @@ class DriverTimesheetController extends Controller
             ]);
         }
 
-        $timesheet = DB::transaction(function () use ($user, $card, $workDate, $runIds) {
-            $timesheet = DriverTimesheet::create([
+        $timesheet = DB::transaction(function () use ($user, $card, $workDate, $runIds, $startedAt, $received) {
+            $timesheet = new DriverTimesheet([
                 'delivery_partner_id' => $user->delivery_partner_id,
                 'partner_rate_card_id' => $card->id,
                 'driver_id' => $user->id,
                 'work_date' => $workDate,
-                'started_at' => now(),
+                'started_at' => $startedAt,
                 'source' => 'driver_app',
                 'status' => 'draft',
             ]);
+            $timesheet->forceFill(['received_started_at' => $received])->recordDeviceSync();
+            $timesheet->save();
 
             foreach (OptimalPath::whereIn('id', $runIds)->get() as $run) {
                 $timesheet->attachRun($run);
@@ -123,16 +141,31 @@ class DriverTimesheetController extends Controller
     {
         $this->authorize('view', $timesheet);
 
+        $received = now();
         $data = $request->validate([
             'break_minutes' => ['nullable', 'integer', 'min:0', 'max:1440'],
-        ]);
+            'finished_at' => ['nullable', 'string', 'regex:'.DeviceTime::PATTERN],
+        ], ['finished_at.regex' => DeviceTime::FORMAT_MESSAGE]);
 
         if (! $timesheet->isOpen()) {
             return response()->json(['message' => 'This timesheet is not clocked on.'], 409);
         }
         $this->authorize('clockOff', $timesheet);
 
-        $timesheet->finished_at = now();
+        $finishedAt = DeviceTime::resolve($data['finished_at'] ?? null, $received, 'finished_at');
+
+        if ($finishedAt->lte($timesheet->started_at)) {
+            throw ValidationException::withMessages(['finished_at' => 'The clock-off time must be after the clock-on time.']);
+        }
+        $maxSpan = (int) config('timesheets.max_shift_minutes');
+        if ($timesheet->started_at->diffInMinutes($finishedAt) > $maxSpan) {
+            throw ValidationException::withMessages([
+                'finished_at' => 'A shift cannot span more than '.intdiv($maxSpan, 60).' hours. Ask the office to correct this timesheet.',
+            ]);
+        }
+
+        $timesheet->finished_at = $finishedAt;
+        $timesheet->forceFill(['received_finished_at' => $received])->recordDeviceSync();
         if (array_key_exists('break_minutes', $data) && $data['break_minutes'] !== null) {
             $timesheet->break_minutes = $data['break_minutes'];
         }

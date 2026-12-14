@@ -79,6 +79,9 @@
                                     @if($t->isStaleOpen())
                                         <span class="ml-1 px-2 py-0.5 rounded text-xs bg-red-100 text-red-800" title="Started {{ $t->started_at->setTimezone(config('timesheets.timezone'))->format('j M g:ia') }} and never clocked off">Open &gt; {{ $staleHours }}h</span>
                                     @endif
+                                    @if($syncedLate = $t->syncedLateLabel())
+                                        <span class="ml-1 px-2 py-0.5 rounded text-xs bg-orange-100 text-orange-800" title="Recorded offline on the driver's phone and received later">{{ $syncedLate }}</span>
+                                    @endif
                                     @if($t->wasAdjusted())
                                         <span class="ml-1 px-2 py-0.5 rounded text-xs bg-sky-100 text-sky-800" title="{{ $t->edit_reason }}">Adjusted</span>
                                     @endif
