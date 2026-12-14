@@ -51,6 +51,10 @@ class DriverTimesheet extends Model
         'original_finished_at' => 'datetime',
         'original_break_minutes' => 'integer',
         'edited_at' => 'datetime',
+        'received_started_at' => 'datetime',
+        'received_finished_at' => 'datetime',
+        'synced_late' => 'boolean',
+        'synced_late_minutes' => 'integer',
         'break_minutes' => 'integer',
         'worked_minutes' => 'integer',
         'billable_work_minutes' => 'integer',
@@ -147,6 +151,41 @@ class DriverTimesheet extends Model
             $time($this->started_at), $time($this->finished_at), $break($this->break_minutes),
             $this->edit_reason,
         );
+    }
+
+    /**
+     * Record when the server received a clock-on/off whose time came from the
+     * device, and flag it if it arrived more than timesheets.synced_late_minutes
+     * after it happened (offline entry).
+     */
+    public function recordDeviceSync(): void
+    {
+        $lags = [];
+        foreach (['started_at' => 'received_started_at', 'finished_at' => 'received_finished_at'] as $device => $received) {
+            if ($this->{$device} && $this->{$received}) {
+                $lags[] = \App\Services\Timesheets\DeviceTime::lagMinutes($this->{$device}, $this->{$received});
+            }
+        }
+
+        $lag = $lags === [] ? 0 : max($lags);
+        $late = $lag > (int) config('timesheets.synced_late_minutes');
+
+        $this->forceFill([
+            'synced_late' => $late || (bool) $this->synced_late,
+            'synced_late_minutes' => $late ? max($lag, (int) $this->synced_late_minutes) : $this->synced_late_minutes,
+        ]);
+    }
+
+    /** "Synced late (+2h 30m)", or null. */
+    public function syncedLateLabel(): ?string
+    {
+        if (! $this->synced_late) {
+            return null;
+        }
+
+        $m = (int) $this->synced_late_minutes;
+
+        return sprintf('Synced late (+%dh %dm)', intdiv($m, 60), $m % 60);
     }
 
     public function driverDisplayName(): string

@@ -6,6 +6,10 @@
             @if($timesheet->exists)
                 <span class="ml-2 text-sm px-2 py-0.5 rounded bg-gray-200 text-gray-700">{{ ucfirst($timesheet->status) }}</span>
                 <span class="ml-1 text-sm text-gray-500">{{ $timesheet->source === 'driver_app' ? 'from driver app' : 'manual entry' }}</span>
+                @if($syncedLate = $timesheet->syncedLateLabel())
+                    <span class="ml-1 text-sm px-2 py-0.5 rounded bg-orange-100 text-orange-800"
+                          title="Recorded offline on the driver's phone. Received: on {{ $timesheet->received_started_at?->setTimezone(config('timesheets.timezone'))->format('j M g:ia') ?? '—' }}, off {{ $timesheet->received_finished_at?->setTimezone(config('timesheets.timezone'))->format('j M g:ia') ?? '—' }}">{{ $syncedLate }}</span>
+                @endif
                 @if($timesheet->isStaleOpen())
                     <span class="ml-1 text-sm px-2 py-0.5 rounded bg-red-100 text-red-800">Open &gt; {{ config('timesheets.stale_open_hours') }}h</span>
                 @endif

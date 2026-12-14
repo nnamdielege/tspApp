@@ -20,6 +20,17 @@ return [
      */
     'stale_open_hours' => (int) env('TIMESHEETS_STALE_OPEN_HOURS', 14),
 
+    /*
+     * Offline clock-on/off from the driver app (device timestamps).
+     *  - a device time may be at most this many minutes ahead of the server (clock drift);
+     *  - and at most this many hours old when it reaches the server;
+     *  - when it differs from the time the request arrived by more than
+     *    synced_late_minutes, the timesheet is flagged "Synced late".
+     */
+    'max_device_clock_ahead_minutes' => (int) env('TIMESHEETS_MAX_DEVICE_CLOCK_AHEAD_MINUTES', 5),
+    'max_device_time_age_hours' => (int) env('TIMESHEETS_MAX_DEVICE_TIME_AGE_HOURS', 48),
+    'synced_late_minutes' => (int) env('TIMESHEETS_SYNCED_LATE_MINUTES', 10),
+
     /* Longest allowed shift span (finish - start), in minutes. */
     'max_shift_minutes' => 24 * 60,
 ];
