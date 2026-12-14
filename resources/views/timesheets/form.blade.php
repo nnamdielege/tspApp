@@ -25,7 +25,7 @@
                     run_minutes: Object.fromEntries(Object.entries(initial.run_minutes || {}).map(([k, v]) => [k, v === null ? '' : v])),
                 },
                 runs: initial.runs || [],
-                preview: null, previewError: null, loading: false, timer: null, seq: 0,
+                preview: null, previewError: null, previewLink: null, loading: false, timer: null, seq: 0,
                 init() {
                     this.$watch('f', () => this.schedulePreview(), { deep: true });
                     this.$watch('f.driver_id', () => this.loadRuns());
@@ -75,9 +75,9 @@
                     this.loading = true;
                     try {
                         const json = await this.postJson(urls.preview, body);
-                        if (mine === this.seq) { this.preview = json; this.previewError = null; }
+                        if (mine === this.seq) { this.preview = json; this.previewError = null; this.previewLink = null; }
                     } catch (e) {
-                        if (mine === this.seq) { this.previewError = e.message; }
+                        if (mine === this.seq) { this.previewError = e.message; this.previewLink = e.link || null; }
                     } finally {
                         if (mine === this.seq) this.loading = false;
                     }

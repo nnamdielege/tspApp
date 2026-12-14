@@ -6,26 +6,27 @@ use App\Http\Controllers\Controller;
 use App\Models\DeliveryPartner;
 use App\Models\PartnerRateCard;
 use App\Models\User;
+use App\Services\Timesheets\RateCardEditor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 /**
- * Delivery partners and their versioned rate cards. A card referenced by any
- * timesheet is never edited: a new version is created, which closes the
- * previous open-ended card the day before it takes effect.
+ * Delivery partners and their versioned rate cards. Every date/rate change
+ * goes through RateCardEditor (overlap and usage rules, recalculation, audit).
  */
 class RateCardController extends Controller
 {
     /** Roles that may be linked to a delivery partner. */
     private const CONTRACTOR_ROLES = ['driver', 'employee'];
 
+    public function __construct(private RateCardEditor $editor)
+    {
+    }
+
     public function index()
     {
-        $partners = DeliveryPartner::with(['rateCards' => fn ($q) => $q->withCount(['timesheets' => fn ($t) => $t->withTrashed()])])
+        $partners = DeliveryPartner::with(['rateCards' => fn ($q) => $q->withCount('timesheets')])
             ->orderBy('name')->get();
 
         $today = now(config('timesheets.timezone'))->toDateString();
@@ -80,46 +81,90 @@ class RateCardController extends Controller
         return back()->with('success', 'Delivery partner updated.');
     }
 
-    /** Create a new rate card version. */
+    /** Create a new open-ended rate card version (closes the current one). */
     public function store(Request $request, DeliveryPartner $partner): RedirectResponse
     {
-        $data = $this->validated($request);
-
-        DB::transaction(function () use ($partner, $data) {
-            $current = $partner->rateCards()->whereNull('effective_to')->first();
-
-            if ($current) {
-                if ($current->effective_from >= $data['effective_from']) {
-                    throw ValidationException::withMessages([
-                        'effective_from' => "The new version must start after the current card ({$current->effective_from}).",
-                    ]);
-                }
-                $current->update([
-                    'effective_to' => Carbon::parse($data['effective_from'])->subDay()->toDateString(),
-                ]);
-            }
-
-            $partner->rateCards()->create($data + ['effective_to' => null]);
-        });
+        $this->editor->createVersion($partner, $this->validatedDates($request, false) + $this->validatedRates($request), $request->user());
 
         return back()->with('success', 'New rate card version created.');
     }
 
-    /** Edit a card in place: only allowed while no timesheet references it. */
-    public function update(Request $request, PartnerRateCard $rateCard): RedirectResponse
+    public function createHistorical(DeliveryPartner $partner)
     {
-        if ($rateCard->isReferenced()) {
-            return back()->withErrors([
-                'rate_card' => 'This rate card is used by timesheets and cannot be edited. Create a new version instead.',
-            ]);
-        }
+        $template = $partner->rateCards()->orderBy('effective_from')->first();
+        $card = new PartnerRateCard($template ? $template->only(RateCardEditor::RATE_FIELDS) : []);
+        $card->delivery_partner_id = $partner->id;
+        $card->setRelation('partner', $partner);
 
-        $rateCard->update($this->validated($request));
-
-        return back()->with('success', 'Rate card updated.');
+        return view('timesheets.rate-card-edit', [
+            'card' => $card,
+            'partner' => $partner,
+            'usage' => ['total' => 0, 'locked' => 0, 'recalculable' => 0],
+            'ratesEditable' => true,
+            'siblings' => $partner->rateCards()->orderBy('effective_from')->get(),
+            'history' => collect(),
+        ]);
     }
 
-    private function validated(Request $request): array
+    /** A card with a closed date range for a past period, before or between existing cards. */
+    public function storeHistorical(Request $request, DeliveryPartner $partner): RedirectResponse
+    {
+        $card = $this->editor->createHistorical($partner, $this->validatedDates($request, true) + $this->validatedRates($request), $request->user());
+
+        return redirect()->route('timesheets.rate-cards.edit', $card)->with('success', 'Historical rate card created.');
+    }
+
+    public function edit(PartnerRateCard $rateCard)
+    {
+        $usage = $this->editor->usage($rateCard);
+
+        return view('timesheets.rate-card-edit', [
+            'card' => $rateCard->load('partner'),
+            'partner' => $rateCard->partner,
+            'usage' => $usage,
+            // Rates: unused card, or every timesheet using it is still draft/submitted.
+            'ratesEditable' => $usage['locked'] === 0,
+            'siblings' => $rateCard->partner->rateCards()->orderBy('effective_from')->get(),
+            'history' => $rateCard->changes()->with('user')->latest('id')->get(),
+        ]);
+    }
+
+    /**
+     * Edit dates (any card, within the overlap/usage rules) and rates (unused
+     * card, or used only by draft/submitted timesheets with recalculation).
+     * Rate inputs are disabled, so not submitted, when they are read-only.
+     */
+    public function update(Request $request, PartnerRateCard $rateCard): RedirectResponse
+    {
+        $dates = $this->validatedDates($request, false);
+        $rates = $request->has('hourly_rate') ? $this->validatedRates($request) : null;
+
+        $result = $this->editor->update($rateCard, $dates, $rates, $request->boolean('recalculate'), $request->user());
+
+        $message = $result['changed'] === 0 ? 'No changes.' : 'Rate card updated.';
+        if ($result['recalculated'] > 0) {
+            $message .= " Recalculated {$result['recalculated']} draft/submitted ".($result['recalculated'] === 1 ? 'timesheet.' : 'timesheets.');
+        }
+
+        return redirect()->route('timesheets.rate-cards.edit', $rateCard)->with('success', $message);
+    }
+
+    /** @return array{effective_from: string, effective_to: ?string} */
+    private function validatedDates(Request $request, bool $toRequired): array
+    {
+        $data = $request->validate([
+            'effective_from' => ['required', 'date_format:Y-m-d'],
+            'effective_to' => [$toRequired ? 'required' : 'nullable', 'date_format:Y-m-d', 'after_or_equal:effective_from'],
+        ], [
+            'effective_to.after_or_equal' => 'The end date must be on or after the start date.',
+            'effective_to.required' => 'A historical card needs an end date.',
+        ]);
+
+        return ['effective_from' => $data['effective_from'], 'effective_to' => $data['effective_to'] ?? null];
+    }
+
+    /** Hourly rate is entered in dollars and stored in cents; GST as a percentage. */
+    private function validatedRates(Request $request): array
     {
         $data = $request->validate([
             'hourly_rate' => ['required', 'numeric', 'min:0', 'max:10000'],
@@ -131,7 +176,6 @@ class RateCardController extends Controller
             'rounding_mode' => ['required', Rule::in(['up', 'nearest'])],
             'gst_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'billing_basis' => ['required', Rule::in(['job', 'run', 'day'])],
-            'effective_from' => ['required', 'date_format:Y-m-d'],
         ]);
 
         return [
@@ -144,7 +188,6 @@ class RateCardController extends Controller
             'rounding_mode' => $data['rounding_mode'],
             'gst_rate' => number_format($data['gst_percent'] / 100, 4, '.', ''),
             'billing_basis' => $data['billing_basis'],
-            'effective_from' => $data['effective_from'],
         ];
     }
 }

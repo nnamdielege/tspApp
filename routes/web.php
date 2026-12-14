@@ -163,6 +163,9 @@ Route::middleware(['auth', 'verified', 'check.suspension', 'can:manageTimesheets
         Route::post('/partners', [RateCardController::class, 'storePartner'])->name('partners.store');
         Route::put('/partners/{partner}', [RateCardController::class, 'updatePartner'])->name('partners.update');
         Route::post('/partners/{partner}/rate-cards', [RateCardController::class, 'store'])->name('rate-cards.store');
+        Route::get('/partners/{partner}/rate-cards/historical', [RateCardController::class, 'createHistorical'])->name('rate-cards.historical.create');
+        Route::post('/partners/{partner}/rate-cards/historical', [RateCardController::class, 'storeHistorical'])->name('rate-cards.historical.store');
+        Route::get('/rate-cards/{rateCard}/edit', [RateCardController::class, 'edit'])->name('rate-cards.edit');
         Route::put('/rate-cards/{rateCard}', [RateCardController::class, 'update'])->name('rate-cards.update');
         Route::put('/contractors/{user}', [RateCardController::class, 'assignContractor'])->name('contractors.update');
 

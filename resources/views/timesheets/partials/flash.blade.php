@@ -2,9 +2,16 @@
     <div class="bg-green-100 text-green-800 p-4 rounded mb-6">{{ session('success') }}</div>
 @endif
 @if($errors->any())
+    @php($missingCard = session('missing_rate_card'))
     <div class="bg-red-100 text-red-800 p-4 rounded mb-6">
         <ul class="list-disc list-inside text-sm">
-            @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
+            @foreach($errors->all() as $error)
+                @if($missingCard && $error === $missingCard['message'])
+                    <li>{{ Str::beforeLast($error, 'edit rate cards') }}<a href="{{ $missingCard['url'] }}" class="underline font-medium">edit rate cards</a></li>
+                @else
+                    <li>{{ $error }}</li>
+                @endif
+            @endforeach
         </ul>
     </div>
 @endif

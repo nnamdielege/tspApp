@@ -5,7 +5,10 @@
         <span x-show="loading" class="text-xs text-gray-400">calculating…</span>
     </div>
 
-    <p x-show="previewError" x-text="previewError" class="text-sm text-red-600"></p>
+    <p x-show="previewError" class="text-sm text-red-600">
+        <span x-text="previewLink ? previewError.replace(/ — edit rate cards$/, '') : previewError"></span>
+        <template x-if="previewLink"><span> — <a :href="previewLink" class="underline font-medium">edit rate cards</a></span></template>
+    </p>
 
     <template x-if="preview && !previewError">
         <div class="text-sm text-gray-700 dark:text-gray-200 space-y-1">

@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Versioned rate card. Dates (effective_from/to) are stored and compared as
- * plain Y-m-d strings. A card referenced by any timesheet is never edited:
- * create a new version instead.
+ * plain Y-m-d strings. Change dates/rates only through
+ * App\Services\Timesheets\RateCardEditor (rules + audit trail).
  */
 class PartnerRateCard extends Model
 {
@@ -56,6 +56,12 @@ class PartnerRateCard extends Model
         return $this->hasMany(DriverTimesheet::class);
     }
 
+    /** Audit trail (RateCardEditor writes it). */
+    public function changes(): HasMany
+    {
+        return $this->hasMany(RateCardChange::class, 'rate_card_id');
+    }
+
     public static function activeFor(int $partnerId, string $date): ?self
     {
         return static::query()
@@ -65,12 +71,6 @@ class PartnerRateCard extends Model
             ->orderByDesc('effective_from')
             ->orderByDesc('id')
             ->first();
-    }
-
-    /** True once any timesheet (including soft-deleted) uses this card. */
-    public function isReferenced(): bool
-    {
-        return $this->timesheets()->withTrashed()->exists();
     }
 
     public function label(): string

@@ -15,7 +15,9 @@
             const json = await res.json().catch(() => ({}));
             if (!res.ok) {
                 const first = json.errors ? Object.values(json.errors)[0][0] : null;
-                throw new Error(first || json.message || 'Could not calculate.');
+                const err = new Error(first || json.message || 'Could not calculate.');
+                err.link = json.rate_cards_url || null;
+                throw err;
             }
             return json;
         },

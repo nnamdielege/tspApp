@@ -2,7 +2,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-900 dark:text-gray-100 leading-tight">Delivery partners &amp; rate cards</h2>
-        <p class="text-sm text-gray-500 dark:text-gray-400">Rate cards are versioned. A card used by timesheets cannot be edited, so create a new version instead. The previous card then ends the day before the new one starts.</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">Rate cards are versioned and cannot overlap. Dates can be edited on any card. Rates can be edited while no approved or invoiced timesheet uses the card; otherwise create a new version, and the previous card ends the day before it starts.</p>
         @include('timesheets.partials.nav')
     </x-slot>
 
@@ -16,7 +16,7 @@
 
             @foreach($partners as $partner)
                 @php($current = $partner->rateCards->first(fn ($c) => $c->effective_from <= $today && (! $c->effective_to || $c->effective_to >= $today)))
-                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border p-6" x-data="{ newVersion: false }">
+                <div id="partner-{{ $partner->id }}" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border p-6" x-data="{ newVersion: false }">
                     <form method="POST" action="{{ route('timesheets.partners.update', $partner) }}" class="flex flex-wrap items-end gap-3 mb-4">
                         @csrf @method('PUT')
                         <label class="block">Name <input name="name" value="{{ $partner->name }}" class="{{ $field }}"></label>
@@ -33,7 +33,7 @@
                                 <th class="px-3 py-2 text-right">Minimum</th><th class="px-3 py-2 text-right">Travel</th>
                                 <th class="px-3 py-2 text-left">Travel in min?</th><th class="px-3 py-2 text-left">Rounding</th>
                                 <th class="px-3 py-2 text-right">GST</th><th class="px-3 py-2 text-left">Basis</th>
-                                <th class="px-3 py-2 text-right">Timesheets</th>
+                                <th class="px-3 py-2 text-right">Timesheets</th><th class="px-3 py-2"></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y dark:divide-gray-700">
@@ -47,15 +47,17 @@
                                     <td class="px-3 py-2">{{ $card->rounding_increment_minutes }} min {{ $card->rounding_mode }}</td>
                                     <td class="px-3 py-2 text-right">{{ rtrim(rtrim(number_format($card->gst_rate * 100, 2), '0'), '.') }}%</td>
                                     <td class="px-3 py-2">{{ $card->billing_basis }}</td>
-                                    <td class="px-3 py-2 text-right">{{ $card->timesheets_count }} @if($card->timesheets_count)<span class="text-xs text-gray-400">(locked)</span>@endif</td>
+                                    <td class="px-3 py-2 text-right">{{ $card->timesheets_count }}</td>
+                                    <td class="px-3 py-2 text-right"><a href="{{ route('timesheets.rate-cards.edit', $card) }}" class="text-indigo-600 hover:underline">Edit</a></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="9" class="px-3 py-3 text-amber-700">No rate card yet. Timesheets can't be created for this partner until one is added.</td></tr>
+                                <tr><td colspan="10" class="px-3 py-3 text-amber-700">No rate card yet. Timesheets can't be created for this partner until one is added.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
 
                     <button type="button" @click="newVersion = !newVersion" class="px-3 py-2 bg-indigo-600 text-white rounded">New rate card version</button>
+                    <a href="{{ route('timesheets.rate-cards.historical.create', $partner) }}" class="ml-2 px-3 py-2 bg-white dark:bg-gray-700 border border-indigo-600 text-indigo-700 dark:text-indigo-200 rounded">Add historical card</a>
 
                     <form x-show="newVersion" x-cloak method="POST" action="{{ route('timesheets.rate-cards.store', $partner) }}" class="mt-4 grid grid-cols-2 md:grid-cols-5 gap-3">
                         @csrf

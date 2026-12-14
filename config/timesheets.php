@@ -20,6 +20,12 @@ return [
      */
     'stale_open_hours' => (int) env('TIMESHEETS_STALE_OPEN_HOURS', 14),
 
+    /*
+     * effective_from of the Cargo Bear rate card created by CargoBearSeeder
+     * (only when the partner has no card yet; existing cards are never changed).
+     */
+    'cargo_bear_effective_from' => env('TIMESHEETS_CARGO_BEAR_EFFECTIVE_FROM', '2026-01-01'),
+
     /* Longest allowed shift span (finish - start), in minutes. */
     'max_shift_minutes' => 24 * 60,
 ];

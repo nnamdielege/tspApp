@@ -152,7 +152,7 @@ class DriverTimesheetModelTest extends TestCase
         $this->assertSame(60, $card->travel_end_minutes);
         $this->assertFalse($card->travel_counts_toward_minimum);
         $this->assertSame('0.1000', $card->gst_rate);
-        $this->assertSame(now('Australia/Brisbane')->toDateString(), $card->effective_from);
+        $this->assertSame('2026-01-01', $card->effective_from); // config('timesheets.cargo_bear_effective_from')
         $this->assertNull($card->effective_to);
     }
 

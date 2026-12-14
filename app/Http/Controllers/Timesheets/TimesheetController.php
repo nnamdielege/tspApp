@@ -189,7 +189,8 @@ class TimesheetController extends Controller
         $card = $this->previewCard($data);
         if (! $card) {
             return response()->json([
-                'message' => 'No rate card is active for this partner on '.$data['work_date'].'.',
+                'message' => NoActiveRateCardException::describe((int) $data['delivery_partner_id'], $data['work_date']).' — edit rate cards',
+                'rate_cards_url' => NoActiveRateCardException::rateCardsUrl((int) $data['delivery_partner_id']),
             ], 422);
         }
 
@@ -337,7 +338,11 @@ class TimesheetController extends Controller
                 $this->syncRuns($timesheet, $request->runs());
             });
         } catch (NoActiveRateCardException $e) {
-            throw ValidationException::withMessages(['work_date' => $e->getMessage()]);
+            // Shown with a link to the partner's rate cards (see partials/flash).
+            $message = NoActiveRateCardException::describe($e->partnerId, $e->date).' — edit rate cards';
+            session()->flash('missing_rate_card', ['message' => $message, 'url' => NoActiveRateCardException::rateCardsUrl($e->partnerId)]);
+
+            throw ValidationException::withMessages(['work_date' => $message]);
         } catch (TimesheetLockedException $e) {
             abort(409, $e->getMessage());
         }

@@ -237,7 +237,7 @@ class TimesheetWebTest extends TestCase
         $this->assertSame($new->id, PartnerRateCard::activeFor($partner->id, '2027-01-01')->id);
     }
 
-    public function test_referenced_rate_card_cannot_be_edited(): void
+    public function test_rates_on_a_used_card_need_recalculation(): void
     {
         $partner = $this->makePartner();
         $card = PartnerRateCard::sole();
@@ -254,8 +254,9 @@ class TimesheetWebTest extends TestCase
 
         $this->makeTimesheet($partner, null, 240);
 
+        // Used by a draft: rates only change together with recalculation.
         $this->actingAs($admin)->put("/timesheets/rate-cards/{$card->id}", ['hourly_rate' => '10.00'] + $fields)
-            ->assertSessionHasErrors('rate_card');
+            ->assertSessionHasErrors('recalculate');
         $this->assertSame(9900, $card->fresh()->hourly_rate_cents);
     }
 }

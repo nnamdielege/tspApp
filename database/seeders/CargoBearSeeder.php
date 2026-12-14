@@ -33,7 +33,7 @@ class CargoBearSeeder extends Seeder
             'rounding_mode' => 'up',
             'gst_rate' => '0.1000',
             'billing_basis' => 'day',
-            'effective_from' => now(config('timesheets.timezone'))->toDateString(),
+            'effective_from' => config('timesheets.cargo_bear_effective_from'),
             'effective_to' => null,
         ]);
     }
