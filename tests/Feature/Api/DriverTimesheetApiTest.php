@@ -192,6 +192,10 @@ class DriverTimesheetApiTest extends TestCase
 
     public function test_submit_after_clock_off(): void
     {
+        // The fixture starts at 14 Dec 07:00 Brisbane; clock-off uses now(), so
+        // freeze the clock the same day (an unfrozen clock exceeds the 24h shift limit).
+        Carbon::setTestNow(Carbon::parse('2026-12-14 15:00:00', 'Australia/Brisbane'));
+
         $partner = $this->makePartner();
         $driver = $this->makeContractor($partner);
         $open = $this->makeTimesheet($partner, $driver, 0, ['finished_at' => null]);
