@@ -99,10 +99,12 @@
                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
                                 Dashboard
                             </a>
+                            @if(auth()->user()->role === 'admin')
                             <a href="{{ route('optimal-path') }}"
                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
                                 Locate Optimal Path
                             </a>
+                            @endif
                             <a href="{{ route('driver-logbook') }}" 
                                 class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
                                 Driver Logbook
@@ -119,8 +121,8 @@
                             </button>
                             <!-- Dropdown Menu -->
                             <div id="userDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-gray-700 rounded-lg shadow-lg z-50">
-                                <a href="{{ route('settings.index') }}" class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-t-lg">
-                                    User Settings
+                                <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-t-lg">
+                                    Profile &amp; password
                                 </a>
                                 <form method="POST" action="{{ route('logout') }}" class="block">
                                     @csrf
@@ -145,9 +147,11 @@
                     <a href="{{ route('dashboard') }}" class="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
                         Dashboard
                     </a>
+                    @if(auth()->user()->role === 'admin')
                     <a href="{{ route('optimal-path') }}" class="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
                         Locate Optimal Path
                     </a>
+                    @endif
                     <a href="{{ route('driver-logbook') }}" class="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
                         Driver Logbook
                     </a>
@@ -156,8 +160,8 @@
                             Timesheets
                         </a>
                     @endcan
-                    <a href="{{ route('settings.index') }}" class="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
-                        User Settings
+                    <a href="{{ route('profile.edit') }}" class="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-white">
+                        Profile &amp; password
                     </a>
                     <form method="POST" action="{{ route('logout') }}" class="block">
                         @csrf

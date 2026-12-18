@@ -104,15 +104,9 @@
             </x-primary-button>
         </div>
 
-        <!-- Sign Up Link -->
         <div class="mt-4 text-center">
             <p class="text-sm text-gray-600 dark:text-gray-400">
-                Don't have an account?
-                @if (Route::has('register'))
-                    <a href="{{ route('register') }}" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 font-semibold">
-                        Sign up here
-                    </a>
-                @endif
+                Need an account? Ask your administrator.
             </p>
         </div>
     </form>

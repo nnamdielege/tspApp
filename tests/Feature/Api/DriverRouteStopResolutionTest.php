@@ -32,7 +32,7 @@ class DriverRouteStopResolutionTest extends TestCase
 
     public function test_today_route_falls_back_to_locations_when_ordered_stops_is_empty(): void
     {
-        $driver = User::factory()->create();
+        $driver = User::factory()->create(['role' => 'driver']);
         Sanctum::actingAs($driver);
 
         $locations = [
@@ -50,7 +50,7 @@ class DriverRouteStopResolutionTest extends TestCase
 
     public function test_updating_first_stop_materialises_ordered_stops_without_touching_locations(): void
     {
-        $driver = User::factory()->create();
+        $driver = User::factory()->create(['role' => 'driver']);
         Sanctum::actingAs($driver);
 
         $locations = [
@@ -78,7 +78,7 @@ class DriverRouteStopResolutionTest extends TestCase
 
     public function test_second_update_reads_the_materialised_ordered_stops(): void
     {
-        $driver = User::factory()->create();
+        $driver = User::factory()->create(['role' => 'driver']);
         Sanctum::actingAs($driver);
 
         $locations = [
@@ -107,7 +107,7 @@ class DriverRouteStopResolutionTest extends TestCase
 
     public function test_out_of_range_index_still_returns_not_found(): void
     {
-        $driver = User::factory()->create();
+        $driver = User::factory()->create(['role' => 'driver']);
         Sanctum::actingAs($driver);
 
         $locations = [

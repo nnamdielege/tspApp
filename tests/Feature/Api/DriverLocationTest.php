@@ -13,7 +13,7 @@ class DriverLocationTest extends TestCase
 
     public function test_consecutive_location_updates_leave_exactly_one_row_per_driver(): void
     {
-        $driver = User::factory()->create();
+        $driver = User::factory()->create(['role' => 'driver']);
         Sanctum::actingAs($driver);
 
         $first = $this->postJson('/api/driver/location', [
