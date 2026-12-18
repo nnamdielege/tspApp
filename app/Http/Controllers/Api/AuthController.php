@@ -3,11 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
+    /**
+     * Driver app login. Tokens are issued to drivers only; admins and other
+     * roles use the web app (session login), so a leaked admin password can't
+     * mint a long-lived API token.
+     */
     public function login(Request $request)
     {
         $data = $request->validate([
@@ -15,13 +21,20 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        if (! Auth::attempt($data)) {
+        $user = User::where('email', $data['email'])->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
             return response()->json([
                 'message' => 'Invalid login details',
             ], 401);
         }
 
-        $user = Auth::user();
+        if (! $user->isDriver()) {
+            return response()->json([
+                'code' => 'drivers_only',
+                'message' => 'This app is for drivers only. Please use the TSP web app.',
+            ], 403);
+        }
 
         $token = $user->createToken('driver-mobile-app')->plainTextToken;
 

@@ -13,7 +13,6 @@ use App\Http\Controllers\ShortestPathController;
 use App\Http\Controllers\Timesheets\RateCardController;
 use App\Http\Controllers\Timesheets\TimesheetController;
 use App\Http\Controllers\Timesheets\TimesheetReportController;
-use App\Http\Controllers\UserSettingsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,26 +26,14 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// No public landing page: send visitors to the login screen (or their dashboard).
+Route::redirect('/', '/dashboard');
 
 Route::get('/dashboard', function () {
     return view('dashboard');
 })->middleware(['auth', 'verified', 'check.suspension'])->name('dashboard');
 
 Route::middleware(['auth', 'verified', 'check.suspension'])->group(function () {
-    // ==========================================
-    // Optimal Path Routes
-    // ==========================================
-    Route::get('/optimal-path', [OptimalPathController::class, 'index'])->name('optimal-path');
-    Route::post('/deriveTSP', [ShortestPathController::class, 'deriveTSP'])->name('deriveTSP');
-    Route::post('/save-route', [OptimalPathController::class, 'saveRoute'])->name('saveRoute');
-    Route::get('/user-routes', [OptimalPathController::class, 'getUserRoutes'])->name('getUserRoutes');
-    Route::get('/route/{id}', [OptimalPathController::class, 'show'])->name('route.show');
-    Route::delete('/route/{id}', [OptimalPathController::class, 'delete'])->name('route.delete');
-    Route::get('/routes/{id}/map', [OptimalPathController::class, 'map'])->name('route.map');
-
     // ==========================================
     // Driver Logbook Routes
     // ==========================================
@@ -55,12 +42,6 @@ Route::middleware(['auth', 'verified', 'check.suspension'])->group(function () {
     Route::post('/save-odometer-reading', [DriverLogbookController::class, 'saveOdometer'])->name('saveOdometerReading');
     Route::get('/driver-logs', [DriverLogbookController::class, 'getLogs'])->name('getDriverLogs');
     Route::delete('/driver-log/{id}', [DriverLogbookController::class, 'deleteLog'])->name('deleteDriverLog');
-
-    // ==========================================
-    // Driver Live Tracking Routes
-    // ==========================================
-    Route::get('/live-driver-locations', [DriverLocationController::class, 'liveLocations'])
-        ->name('live.driver.locations');
 
     // ==========================================
     // Driver Reminders Routes
@@ -81,26 +62,29 @@ Route::middleware(['auth', 'verified', 'check.suspension'])->group(function () {
     Route::post('/reminders/{id}/acknowledge', [AdminEmployeeLogsController::class, 'acknowledgeReminder'])->name('reminders.acknowledge');
 
     // ==========================================
-    // User Settings Routes
-    // ==========================================
-    Route::get('/settings', [UserSettingsController::class, 'index'])->name('settings.index');
-    Route::get('/settings/get', [UserSettingsController::class, 'getSettings'])->name('settings.get');
-    Route::post('/settings/notifications', [UserSettingsController::class, 'updateNotifications'])->name('settings.notifications');
-    Route::post('/settings/display', [UserSettingsController::class, 'updateDisplay'])->name('settings.display');
-    Route::post('/settings/privacy', [UserSettingsController::class, 'updatePrivacy'])->name('settings.privacy');
-    Route::post('/settings/preferences', [UserSettingsController::class, 'updatePreferences'])->name('settings.preferences');
-    Route::post('/settings/vehicle', [UserSettingsController::class, 'updateVehicle'])->name('settings.vehicle');
-    Route::post('/settings/reset', [UserSettingsController::class, 'resetSettings'])->name('settings.reset');
-
-    // ==========================================
     // Profile Routes
     // ==========================================
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
 Route::middleware(['auth', 'verified', 'check.suspension', 'admin'])->group(function () {
+    // ==========================================
+    // Route planning and maps (admin only: uses the paid Google APIs and
+    // shows customer addresses)
+    // ==========================================
+    Route::get('/optimal-path', [OptimalPathController::class, 'index'])->name('optimal-path');
+    Route::post('/deriveTSP', [ShortestPathController::class, 'deriveTSP'])->name('deriveTSP');
+    Route::post('/save-route', [OptimalPathController::class, 'saveRoute'])->name('saveRoute');
+    Route::get('/user-routes', [OptimalPathController::class, 'getUserRoutes'])->name('getUserRoutes');
+    Route::get('/route/{id}', [OptimalPathController::class, 'show'])->name('route.show');
+    Route::delete('/route/{id}', [OptimalPathController::class, 'delete'])->name('route.delete');
+    Route::get('/routes/{id}/map', [OptimalPathController::class, 'map'])->name('route.map');
+
+    // Live driver positions and names (admin only)
+    Route::get('/live-driver-locations', [DriverLocationController::class, 'liveLocations'])
+        ->name('live.driver.locations');
+
     // ==========================================
     // Admin Dashboard & Views (PAGES)
     // ==========================================

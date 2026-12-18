@@ -66,5 +66,6 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'check.suspension' => \App\Http\Middleware\CheckSuspension::class,
         'admin' => \App\Http\Middleware\Admin::class,
+        'driver' => \App\Http\Middleware\EnsureDriver::class,
     ];
 }

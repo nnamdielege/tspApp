@@ -4,13 +4,43 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
+/**
+ * Users are never hard-deleted: delete() deactivates (soft delete), so the
+ * routes, stop events, photos, locations and timesheets that reference them
+ * are kept. A deactivated user can't log in and their API tokens are revoked.
+ */
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
+
+    /** Roles that use the driver app (employee is the legacy name for driver). */
+    public const DRIVER_ROLES = ['driver', 'employee'];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (User $user) {
+            if ($user->isForceDeleting()) {
+                throw new \LogicException("Users are deactivated, never deleted (user #{$user->id}).");
+            }
+            $user->tokens()->delete();
+        });
+    }
+
+    public function isDriver(): bool
+    {
+        return in_array($this->role, self::DRIVER_ROLES, true);
+    }
+
+    /** Deactivate: soft delete + revoke API tokens. Restore with restore(). */
+    public function deactivate(): void
+    {
+        $this->delete();
+    }
 
     /**
      * The attributes that are mass assignable.

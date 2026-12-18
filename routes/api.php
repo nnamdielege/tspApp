@@ -23,11 +23,13 @@ use Illuminate\Support\Facades\Route;
 // });
 
 
-Route::post('/deriveTSP', [ShortestPathController::class, 'deriveTSP']);
+// Route planning calls the paid Google APIs: admins only (session or token).
+Route::post('/deriveTSP', [ShortestPathController::class, 'deriveTSP'])->middleware(['auth:sanctum', 'admin']);
 
 Route::post('/login', [AuthController::class, 'login']);
 
-Route::middleware('auth:sanctum')->group(function () {
+// Driver app API: drivers only (EnsureDriver). Admins use the web app.
+Route::middleware(['auth:sanctum', 'driver'])->group(function () {
     Route::get('/driver/today-route', [DriverRouteController::class, 'todayRoute']);
     Route::post('/driver/location', [DriverRouteController::class, 'storeLocation']);
 

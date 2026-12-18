@@ -15,7 +15,8 @@
                 </div>
             </div>
 
-            <!-- Saved Routes Section -->
+            @if(auth()->user()->role === 'admin')
+            <!-- Saved Routes Section (admin only: route planning is admin only) -->
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900 dark:text-gray-100">
                     <div class="flex justify-between items-center mb-6">
@@ -67,6 +68,8 @@
                     </div>
                 </div>
             </div>
+
+            @endif
 
             <!-- Reminders Widget -->
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg mb-6" id="remindersWidget">
@@ -211,7 +214,9 @@
 
         // Load routes and reminders on page load
         document.addEventListener('DOMContentLoaded', function() {
+            @if(auth()->user()->role === 'admin')
             loadRoutes();
+            @endif
             loadTodayReminders();
             loadStatistics();
             checkEndOfDayReminder();
